@@ -7,6 +7,8 @@ from schemas import ResumeAnalysis
 # Load environment variables
 load_dotenv()
 
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+
 # Initialize the Groq client
 # It automatically looks for GROQ_API_KEY in the environment
 client = Groq()
@@ -62,7 +64,7 @@ def analyze_resume_with_ai(resume_text: str, job_role: str) -> ResumeAnalysis:
     """
     
     try:
-        # We are using Llama 3.3 70B Versatile for high intelligence and speed
+        # Use a currently supported Groq model (configurable via GROQ_MODEL)
         chat_completion = client.chat.completions.create(
             messages=[
                 {
@@ -70,7 +72,7 @@ def analyze_resume_with_ai(resume_text: str, job_role: str) -> ResumeAnalysis:
                     "content": prompt,
                 }
             ],
-            model="llama-3.3-70b-versatile",
+            model=GROQ_MODEL,
             temperature=0.2,
             response_format={"type": "json_object"},
         )

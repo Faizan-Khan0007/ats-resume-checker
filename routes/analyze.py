@@ -51,28 +51,33 @@ async def analyze_resume_endpoint(
         raise HTTPException(status_code=500, detail=str(e))
 
     # 5. Save the text and metadata to PostgreSQL
-    new_resume = models.Resume(
-        filename=file.filename,
-        extracted_text=resume_text,
-        job_role=job_role
-    )
-    db.add(new_resume)
-    db.commit()
-    db.refresh(new_resume)
+    try:
+        new_resume = models.Resume(
+            filename=file.filename,
+            extracted_text=resume_text,
+            job_role=job_role
+        )
+        db.add(new_resume)
+        db.commit()
+        db.refresh(new_resume)
 
-    # 6. Save the AI insights to PostgreSQL, linked to the resume
-    new_analysis = models.Analysis(
-        resume_id=new_resume.id,
-        ats_score=ai_result.ats_score,
-        skills_found=ai_result.skills_found,
-        skills_missing=ai_result.skills_missing,
-        suggestions=ai_result.suggestions,
-        keyword_match_percentage=ai_result.keyword_match_percentage
-        # Note: We aren't saving the complex exotic features to the DB to keep it lightweight, 
-        # but they are sent back to the frontend right below!
-    )
-    db.add(new_analysis)
-    db.commit()
+        # 6. Save the AI insights to PostgreSQL, linked to the resume
+        new_analysis = models.Analysis(
+            resume_id=new_resume.id,
+            ats_score=ai_result.ats_score,
+            skills_found=ai_result.skills_found,
+            skills_missing=ai_result.skills_missing,
+            suggestions=ai_result.suggestions,
+            keyword_match_percentage=ai_result.keyword_match_percentage
+            # Note: We aren't saving the complex exotic features to the DB to keep it lightweight, 
+            # but they are sent back to the frontend right below!
+        )
+        db.add(new_analysis)
+        db.commit()
+        db.refresh(new_analysis)
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Database error while saving analysis: {str(e)}")
 
     # 7. Save the full AI result to Redis for the next 24 hours
     set_cached_analysis(cache_key, ai_result)

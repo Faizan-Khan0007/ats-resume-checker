@@ -8,7 +8,12 @@ from schemas import ResumeAnalysis
 load_dotenv()
 
 redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
-redis_client = redis.from_url(redis_url, decode_responses=True)
+redis_client = redis.from_url(
+    redis_url,
+    decode_responses=True,
+    socket_connect_timeout=3,
+    socket_timeout=3,
+)
 
 def generate_cache_key(resume_text: str, job_role: str) -> str:
     """Creates a unique fingerprint for this specific resume and job role combination."""
@@ -24,8 +29,8 @@ def get_cached_analysis(cache_key: str):
         if cached_data:
             # Convert the raw JSON string back into our Pydantic model
             return ResumeAnalysis.model_validate_json(cached_data)
-    except redis.exceptions.ConnectionError:
-        print("⚠️ Warning: Redis is not running. Bypassing cache.")
+    except Exception as e:
+        print(f"⚠️ Warning: Redis cache read failed ({type(e).__name__}: {e}). Bypassing cache.")
         return None
     return None
 
@@ -35,5 +40,5 @@ def set_cached_analysis(cache_key: str, analysis: ResumeAnalysis):
     json_data = analysis.model_dump_json()
     try:
         redis_client.setex(cache_key, 86400, json_data)
-    except redis.exceptions.ConnectionError:
-        print("⚠️ Warning: Redis is not running. Could not save to cache.")
+    except Exception as e:
+        print(f"⚠️ Warning: Redis cache write failed ({type(e).__name__}: {e}). Continuing without cache.")

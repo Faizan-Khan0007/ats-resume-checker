@@ -166,8 +166,15 @@ uploadForm.addEventListener('submit', async (e) => {
         });
 
         if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.detail || 'Analysis failed on the server.');
+            let detail = `Server error (${response.status}).`;
+            try {
+                const errorData = await response.json();
+                detail = errorData.detail || detail;
+            } catch (_) {
+                const text = await response.text().catch(() => '');
+                if (text) detail = text;
+            }
+            throw new Error(detail);
         }
 
         const resultData = await response.json();
@@ -188,7 +195,10 @@ uploadForm.addEventListener('submit', async (e) => {
 
     } catch (error) {
         console.error(error);
-        showToast(error.message, 'error');
+        const msg = error.message === 'Failed to fetch'
+            ? 'Could not reach the server. It may be waking up — please retry in 30–60 seconds.'
+            : error.message;
+        showToast(msg, 'error');
         resetProgressUI();
         loadingOverlay.classList.add('hidden');
     }
